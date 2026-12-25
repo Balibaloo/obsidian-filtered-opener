@@ -147,3 +147,32 @@ input[type].requiredInput:active {
   justify-items: start;
   text-align: left;
 }
+
+/* Obsidian 1.13+ puts settings in groups and styles every row in a group (padding, a
+   divider line drawn with ::before). These selectors are specific enough to win there. */
+
+/* The row that holds a filter set card is only a wrapper */
+.setting-item.fno-filter-set-row,
+.setting-group .setting-item.fno-filter-set-row:not(.setting-item-heading) {
+  display: block;
+  padding: var(--size-4-1) var(--setting-items-padding-x, 0);
+  border: none;
+  background: none;
+}
+
+.setting-group .setting-item.fno-filter-set-row:not(.setting-item-heading)::before,
+.setting-group .fno-filter-set .setting-item:not(.setting-item-heading)::before {
+  content: none;
+}
+
+.setting-item.fno-filter-set-row .fno-filter-set {
+  margin-bottom: 0;
+}
+
+.setting-group .fno-filter-set .fno-filter-set-body .setting-item:not(.setting-item-heading) {
+  padding: var(--size-4-1) 0;
+}
+
+.setting-group .fno-filter-set .fno-filter-set-body .fno-filter-set-pair-captions:not(.setting-item-heading) {
+  padding-bottom: 0;
+}

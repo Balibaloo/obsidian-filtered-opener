@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, setIcon } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting, SettingDefinition, SettingDefinitionItem, requireApiVersion, setIcon } from "obsidian";
 import FnOPlugin from "./main";
 import { FilterSet, FolderFilterSet, NoteFilterSet } from "src";
 import {BoolInputPrompt, GenericInputPrompt} from "./UI"
@@ -44,56 +44,153 @@ export class FNOSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/**
+	 * Obsidian 1.13 and later draws the tab from this list, which also puts the
+	 * settings in the settings search. Older versions use display().
+	 */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const { noteFilterSets, folderFilterSets } = this.plugin.settings;
+
+		return [
+			{
+				name: "Picker mode",
+				desc: this.pickerModeDescription(),
+				render: setting => this.drawPickerMode(setting),
+			},
+			{
+				type: "group",
+				id: "note-filter-sets",
+				heading: "Note filter sets",
+				items: [
+					...noteFilterSets.map((filterSet, i): SettingDefinition => ({
+						name: filterSet.name,
+						id: `note:${filterSet.name}`,
+						aliases: ["Note filter set"],
+						render: setting => {
+							createNoteFilterSetFromList(useRowForFilterSet(setting), noteFilterSets, i, this.saveNoteFilterSets, this.refreshNoteFilterSets);
+						},
+					})),
+					{
+						name: "Add note filter set",
+						render: setting => {
+							setting.setName("");
+							addNoteFilterSetButton(setting, this.app, noteFilterSets, this.saveNoteFilterSets, this.refreshNoteFilterSets);
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				id: "folder-filter-sets",
+				heading: "Folder filter sets",
+				items: [
+					...folderFilterSets.map((filterSet, i): SettingDefinition => ({
+						name: filterSet.name,
+						id: `folder:${filterSet.name}`,
+						aliases: ["Folder filter set"],
+						render: setting => {
+							createFolderFilterSetFromList(useRowForFilterSet(setting), folderFilterSets, i, this.saveFolderFilterSets, this.refreshFolderFilterSets);
+						},
+					})),
+					{
+						name: "Add folder filter set",
+						render: setting => {
+							setting.setName("");
+							addFolderFilterSetButton(setting, this.app, folderFilterSets, this.saveFolderFilterSets, this.refreshFolderFilterSets);
+						},
+					},
+				],
+			},
+		];
+	}
+
+	/** Used by Obsidian older than 1.13, see getSettingDefinitions() */
 	display(): void {
-    const { containerEl, plugin: { settings } } = this;
+		const { containerEl } = this;
 		containerEl.empty();
 
+		this.drawPickerMode(
+			new Setting(containerEl)
+				.setName("Picker mode")
+				.setDesc(this.pickerModeDescription())
+		);
+
 		new Setting(containerEl)
-			.setName("Picker mode")
-			.setDesc("Picker types: " + this.plugin.pickers.map(p => `${p.name}: ${p.description}`).join(", "))
-			.addDropdown(dropdown => {
-				// add populate dropdown options
-				this.plugin.pickers.forEach((picker, index) => {
-					dropdown.addOption(index.toString(), picker.name)
-				});
+			.setName("Note filter sets")
+			.setHeading()
 
-				// select current picker
-        dropdown.setValue(settings.pickerIndex.toString())
+		createSettingsNoteFilterSets(containerEl, this.plugin.settings.noteFilterSets, this.saveNoteFilterSets, this.refreshNoteFilterSets)
 
-				// change selected picker on change
-				dropdown.onChange(async (pickerIndexString) => {
-					const chosenPickerIndex: number = parseInt(pickerIndexString)
-          settings.pickerIndex = chosenPickerIndex;
-          await this.plugin.saveSettings();
-				})
+		new Setting(containerEl)
+			.setName("Folder filter sets")
+			.setHeading()
+
+		createSettingsFolderFilterSets(containerEl, this.plugin.settings.folderFilterSets, this.saveFolderFilterSets, this.refreshFolderFilterSets)
+	}
+
+	private pickerModeDescription() {
+		return "Picker types: " + this.plugin.pickers.map(p => `${p.name}: ${p.description}`).join(", ");
+	}
+
+	private drawPickerMode(setting: Setting) {
+		const { settings } = this.plugin;
+
+		setting.addDropdown(dropdown => {
+			// add populate dropdown options
+			this.plugin.pickers.forEach((picker, index) => {
+				dropdown.addOption(index.toString(), picker.name)
 			});
 
-    new Setting(containerEl)
-      .setName("Note filter sets")
-      .setHeading()
+			// select current picker
+			dropdown.setValue(settings.pickerIndex.toString())
 
-    createSettingsNoteFilterSets(containerEl, this.plugin.settings.noteFilterSets, async sets => {
-      this.plugin.settings.noteFilterSets = sets;
-      await this.plugin.saveSettings();
-    }, () => {
-      this.hide();
-      this.plugin.createFilterSetCommands();
-      this.display();
-    })
+			// change selected picker on change
+			dropdown.onChange(async (pickerIndexString) => {
+				const chosenPickerIndex: number = parseInt(pickerIndexString)
+				settings.pickerIndex = chosenPickerIndex;
+				await this.plugin.saveSettings();
+			})
+		});
+	}
 
-    new Setting(containerEl)
-      .setName("Folder filter sets")
-      .setHeading()
+	private saveNoteFilterSets = async (sets: NoteFilterSet[]) => {
+		this.plugin.settings.noteFilterSets = sets;
+		await this.plugin.saveSettings();
+	}
 
-    createSettingsFolderFilterSets(containerEl, this.plugin.settings.folderFilterSets, async sets => {
-      this.plugin.settings.folderFilterSets = sets;
-      await this.plugin.saveSettings();
-    }, () => {
-      this.hide();
-      this.display();
-    })
+	private saveFolderFilterSets = async (sets: FolderFilterSet[]) => {
+		this.plugin.settings.folderFilterSets = sets;
+		await this.plugin.saveSettings();
+	}
 
-  }
+	private refreshNoteFilterSets = () => {
+		this.plugin.createFilterSetCommands();
+		this.redraw();
+	}
+
+	private refreshFolderFilterSets = () => {
+		this.redraw();
+	}
+
+	/** Draws the tab again after filter sets were added, renamed or removed */
+	private redraw() {
+		if (requireApiVersion("1.13.0")) {
+			this.update();
+		} else {
+			this.hide();
+			this.display();
+		}
+	}
+}
+
+/**
+ * Obsidian 1.13 and later hands each setting a row of its own and discards
+ * anything drawn outside of it, so a filter set's card is drawn inside its row.
+ */
+function useRowForFilterSet(setting: Setting): HTMLElement {
+	setting.settingEl.empty();
+	setting.settingEl.addClass("fno-filter-set-row");
+	return setting.settingEl;
 }
 
 /**
@@ -304,30 +401,51 @@ export function createSettingsNoteFilterSets(
   refreshDisplay: () => void,
 ) {
   filterSets.forEach((filterSet, i) => {
-    createNoteFilterSetInputs(containerEl, filterSet, "", true, true, 
-      (name:string, notify:boolean)=> validateFilterSetName(name, filterSet.name, filterSets, notify),
-      async set => {
-      if (!set) {
-        filterSets.splice(i, 1);
-        await saveFilterSets(filterSets)
-        refreshDisplay();
-      } else {
-        filterSets[i] = set;
-        await saveFilterSets(filterSets)
-      }
-    }, refreshDisplay)
+    createNoteFilterSetFromList(containerEl, filterSets, i, saveFilterSets, refreshDisplay)
   })
 
-  new Setting(containerEl)
-    .addButton(button => {
-      button.setButtonText("Add note filter set");
-      button.onClick(async e => {
-        const newName = await makeNewFilterSet(this.app, DEFAULT_NOTE_FILTER_SET, filterSets, saveFilterSets);
-        // open the freshly created set so it can be filled in right away
-        if (newName) expandedFilterSets.add(filterSetKey("note", newName.toString()));
-        refreshDisplay();
-      })
-      })
+  addNoteFilterSetButton(new Setting(containerEl), this.app, filterSets, saveFilterSets, refreshDisplay)
+}
+
+/** Draws the filter set at the given index of the list, saving changes back into the list */
+function createNoteFilterSetFromList(
+  containerEl: HTMLElement,
+  filterSets: NoteFilterSet[],
+  i: number,
+  saveFilterSets: (sets: NoteFilterSet[]) => Promise<void> | void,
+  refreshDisplay: () => void,
+) {
+  const filterSet = filterSets[i];
+  createNoteFilterSetInputs(containerEl, filterSet, "", true, true, 
+    (name:string, notify:boolean)=> validateFilterSetName(name, filterSet.name, filterSets, notify),
+    async set => {
+    if (!set) {
+      filterSets.splice(i, 1);
+      await saveFilterSets(filterSets)
+      refreshDisplay();
+    } else {
+      filterSets[i] = set;
+      await saveFilterSets(filterSets)
+    }
+  }, refreshDisplay)
+}
+
+function addNoteFilterSetButton(
+  setting: Setting,
+  app: App,
+  filterSets: NoteFilterSet[],
+  saveFilterSets: (sets: NoteFilterSet[]) => Promise<void> | void,
+  refreshDisplay: () => void,
+) {
+  setting.addButton(button => {
+    button.setButtonText("Add note filter set");
+    button.onClick(async () => {
+      const newName = await makeNewFilterSet(app, DEFAULT_NOTE_FILTER_SET, filterSets, saveFilterSets);
+      // open the freshly created set so it can be filled in right away
+      if (newName) expandedFilterSets.add(filterSetKey("note", newName.toString()));
+      refreshDisplay();
+    })
+  })
 }
 
 export function createNoteFilterSetInputs(
@@ -375,30 +493,51 @@ export function createSettingsFolderFilterSets(
   refreshDisplay: () => void,
 ) {
   filterSets.forEach((filterSet, i) => {
-    createFolderFilterSetInputs(containerEl, filterSet, "", true, true, 
-      (name:string, notify:boolean)=> validateFilterSetName(name, filterSet.name, filterSets, notify),
-      async set => {
-      if (!set) {
-        filterSets.splice(i, 1);
-        await saveFilterSets(filterSets)
-        refreshDisplay();
-      } else {
-        filterSets[i] = set;
-        await saveFilterSets(filterSets)
-      }
-    }, refreshDisplay)
+    createFolderFilterSetFromList(containerEl, filterSets, i, saveFilterSets, refreshDisplay)
   })
 
-  new Setting(containerEl)
-    .addButton(button => {
-      button.setButtonText("Add folder filter set");
-      button.onClick(async e => {
-        const newName = await makeNewFilterSet(this.app, DEFAULT_FOLDER_FILTER_SET, filterSets, saveFilterSets);
-        // open the freshly created set so it can be filled in right away
-        if (newName) expandedFilterSets.add(filterSetKey("folder", newName.toString()));
-        refreshDisplay();
-      })
-      })
+  addFolderFilterSetButton(new Setting(containerEl), this.app, filterSets, saveFilterSets, refreshDisplay)
+}
+
+/** Draws the filter set at the given index of the list, saving changes back into the list */
+function createFolderFilterSetFromList(
+  containerEl: HTMLElement,
+  filterSets: FolderFilterSet[],
+  i: number,
+  saveFilterSets: (sets: FolderFilterSet[]) => Promise<void> | void,
+  refreshDisplay: () => void,
+) {
+  const filterSet = filterSets[i];
+  createFolderFilterSetInputs(containerEl, filterSet, "", true, true, 
+    (name:string, notify:boolean)=> validateFilterSetName(name, filterSet.name, filterSets, notify),
+    async set => {
+    if (!set) {
+      filterSets.splice(i, 1);
+      await saveFilterSets(filterSets)
+      refreshDisplay();
+    } else {
+      filterSets[i] = set;
+      await saveFilterSets(filterSets)
+    }
+  }, refreshDisplay)
+}
+
+function addFolderFilterSetButton(
+  setting: Setting,
+  app: App,
+  filterSets: FolderFilterSet[],
+  saveFilterSets: (sets: FolderFilterSet[]) => Promise<void> | void,
+  refreshDisplay: () => void,
+) {
+  setting.addButton(button => {
+    button.setButtonText("Add folder filter set");
+    button.onClick(async () => {
+      const newName = await makeNewFilterSet(app, DEFAULT_FOLDER_FILTER_SET, filterSets, saveFilterSets);
+      // open the freshly created set so it can be filled in right away
+      if (newName) expandedFilterSets.add(filterSetKey("folder", newName.toString()));
+      refreshDisplay();
+    })
+  })
 }
 
 export function createFolderFilterSetInputs(
