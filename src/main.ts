@@ -1,4 +1,4 @@
-import { App, FuzzySuggestModal, Notice, Plugin, PluginManifest, SuggestModal, TFile, TFolder, getAllTags } from 'obsidian';
+import { App, FuzzySuggestModal, Notice, Plugin, TFile, TFolder, getAllTags } from 'obsidian';
 import { DEFAULT_NOTE_FILTER_SET, DEFAULT_FOLDER_FILTER_SET, DEFAULT_SETTINGS, FNOSettingTab, SettingsFNO, createFolderFilterSetInputs, createNoteFilterSetInputs, createSettingsFolderFilterSets, createSettingsNoteFilterSets, makeNewFilterSet, validateFilterSetName } from './settings';
 import { NotePicker, PickerName, pickers } from "./pickers"
 import { FolderFilterSet, NoteFilterSet, FilterSet } from 'src';
@@ -154,7 +154,7 @@ export default class FnOPlugin extends Plugin {
 					: await choseFilterSet(this.app, this.settings.folderFilterSets)
 
 				const folder = await this.getFolder(folderFilterSet);
-				console.log(folder);
+				console.debug(folder);
 			},
 		});
 
@@ -255,7 +255,7 @@ export default class FnOPlugin extends Plugin {
 
 				for (const key of Object.keys( filterSetFromSettings ) as (keyof FolderFilterSet)[]) {
 					if ( folderFilterSet[ key ] ){
-						(filterSetFromSettings as any)[ key ] = (folderFilterSet as any)[ key ];
+						Object.assign( filterSetFromSettings, { [ key ]: folderFilterSet[ key ] });
 
 						inputFilterSetHasAdditionalProps = key !== "name";
 					}
@@ -482,7 +482,7 @@ function getRegexIfValid(str:string): null | RegExp {
 	
 		try {
 			return new RegExp(pattern, flags);
-		} catch(e) {
+		} catch {
 			return null;
 		}
 	}

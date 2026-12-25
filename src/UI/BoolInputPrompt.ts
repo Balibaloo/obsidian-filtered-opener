@@ -1,5 +1,5 @@
 import type { App} from "obsidian";
-import { ButtonComponent, Modal, TextComponent } from "obsidian";
+import { ButtonComponent, Modal } from "obsidian";
 
 // Modified from QuickAdd by chhoumann
 // https://github.com/chhoumann/quickadd/blob/master/src/gui/GenericInputPrompt/GenericInputPrompt.ts#L6
