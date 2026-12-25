@@ -135,7 +135,7 @@ export default class FnOPlugin extends Plugin {
 					: await choseFilterSet(this.app, this.settings.noteFilterSets)
 
 				const note = await this.getNote(noteFilterSet);
-				this.app.workspace.getLeaf(true).openFile(note);
+				await this.app.workspace.getLeaf(true).openFile(note);
 			},
 		});
 
@@ -318,15 +318,15 @@ export default class FnOPlugin extends Plugin {
 				name: `Open ${noteSet.name} Note`,
 				callback: async () => {
 					const note = await this.getNote(noteSet);
-					this.openNote(note);
+					await this.openNote(note);
 				}
 			})
 		}
 	}
 
-	openNote(note:TFile){
+	async openNote(note:TFile){
 		if (!note) return;
-		this.app.workspace.getLeaf(true).openFile(note);
+		await this.app.workspace.getLeaf(true).openFile(note);
 	}
 
 	async makeNewNoteFilterSet(){
@@ -359,9 +359,9 @@ export default class FnOPlugin extends Plugin {
 		createSettingsNoteFilterSets(
 			containerEl,
 			this.settings.noteFilterSets,
-			(sets) => {
+			async (sets) => {
 				this.settings.noteFilterSets = sets;
-				this.saveSettings();
+				await this.saveSettings();
 			},
 			refreshDisplay
 		)
@@ -386,15 +386,15 @@ export default class FnOPlugin extends Plugin {
 			deletable,
 			renamable,
 			(name:string, notify:boolean) => validateFilterSetName(name, filterSetName, this.settings.noteFilterSets, notify),
-			(set) => {
+			async (set) => {
 				if (!set) {
         filterSets.splice(filterSetIndex, 1);
         this.settings.noteFilterSets = filterSets;
-				this.saveSettings();
+				await this.saveSettings();
       } else {
         filterSets[filterSetIndex] = set;
         this.settings.noteFilterSets = filterSets;
-				this.saveSettings();
+				await this.saveSettings();
       }
 			},
 			refreshDisplay,
@@ -408,9 +408,9 @@ export default class FnOPlugin extends Plugin {
 		createSettingsFolderFilterSets(
 			containerEl,
 			this.settings.folderFilterSets,
-			(sets) => {
+			async (sets) => {
 				this.settings.folderFilterSets = sets;
-				this.saveSettings();
+				await this.saveSettings();
 			},
 			refreshDisplay
 		)
@@ -435,15 +435,15 @@ export default class FnOPlugin extends Plugin {
 			deletable,
 			renamable,
 			(name:string, notify:boolean) => validateFilterSetName(name, filterSetName, this.settings.noteFilterSets, notify),
-			(set) => {
+			async (set) => {
 				if (!set) {
         filterSets.splice(filterSetIndex, 1);
         this.settings.folderFilterSets = filterSets;
-				this.saveSettings();
+				await this.saveSettings();
       } else {
         filterSets[filterSetIndex] = set;
         this.settings.folderFilterSets = filterSets;
-				this.saveSettings();
+				await this.saveSettings();
       }
 			},
 			refreshDisplay,

@@ -243,7 +243,7 @@ export function createNoteFilterSetInputs(
     filterSet.name = name;
     await saveSet(filterSet);
     refreshDisplay();
-  }, () => {saveSet(null)})
+  }, () => saveSet(null))
 
   const childContainerEl = containerEl.createDiv()
   childContainerEl.style.marginLeft = "20px";
@@ -357,7 +357,7 @@ export function createFolderFilterSetInputs(
     filterSet.name = name;
     await saveSet(filterSet);
     refreshDisplay();
-  }, () => {saveSet(null)})
+  }, () => saveSet(null))
 
   new Setting(containerEl)
   .setName("Root folder")

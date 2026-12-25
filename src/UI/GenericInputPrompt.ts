@@ -178,7 +178,7 @@ export default class GenericInputPrompt extends Modal {
 	}
 
 	onOpen() {
-		super.onOpen();
+		void super.onOpen();
 
 		this.inputComponent.inputEl.focus();
 		this.inputComponent.inputEl.select();

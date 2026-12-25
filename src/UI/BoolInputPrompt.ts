@@ -87,7 +87,7 @@ export default class BoolInputPrompt extends Modal {
 	}
 
 	onOpen() {
-		super.onOpen();
+		void super.onOpen();
 	}
 
 	onClose() {
