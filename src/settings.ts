@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, TFolder, TextComponent } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting, setIcon } from "obsidian";
 import FnOPlugin from "./main";
 import { FilterSet, FolderFilterSet, NoteFilterSet } from "src";
 import {BoolInputPrompt, GenericInputPrompt} from "./UI"
@@ -69,14 +69,9 @@ export class FNOSettingTab extends PluginSettingTab {
 			});
 
     new Setting(containerEl)
-      .setName("Notes")
-      .setHeading()
-
-    new Setting(containerEl)
       .setName("Note filter sets")
       .setHeading()
-      .setDesc(`Add, rename and delete filter sets here`)
-    
+
     createSettingsNoteFilterSets(containerEl, this.plugin.settings.noteFilterSets, async sets => {
       this.plugin.settings.noteFilterSets = sets;
       await this.plugin.saveSettings();
@@ -87,13 +82,9 @@ export class FNOSettingTab extends PluginSettingTab {
     })
 
     new Setting(containerEl)
-      .setName("Folders")
-      .setHeading()
-    
-    new Setting(containerEl)
       .setName("Folder filter sets")
       .setHeading()
-      .setDesc(`Add, rename and delete filter sets here`)
+
     createSettingsFolderFilterSets(containerEl, this.plugin.settings.folderFilterSets, async sets => {
       this.plugin.settings.folderFilterSets = sets;
       await this.plugin.saveSettings();
@@ -105,6 +96,15 @@ export class FNOSettingTab extends PluginSettingTab {
   }
 }
 
+/**
+ * Filter set groups are collapsed by default. Sets the user has expanded are
+ * remembered here (per session) so re-rendering the tab keeps them open.
+ * Keys are `${kind}:${name}` since note and folder sets may share names.
+ */
+const expandedFilterSets = new Set<string>();
+type FilterSetKind = "note" | "folder";
+const filterSetKey = (kind: FilterSetKind, name: string) => `${kind}:${name}`;
+
 export function addFilterSetHeader(
   containerEl: HTMLElement,
   header: string,
@@ -114,36 +114,137 @@ export function addFilterSetHeader(
   validateSetName: (name:string, notify:boolean)=>boolean,
   saveName:(newName:string)=>Promise<void>| void,
   deleteSet:()=>Promise<void>| void,
-  ){
-const filterSetHeader = new Setting(containerEl)
-  .setName(header).setHeading()
-  .setDesc(description);
+  ):Setting{
+  const filterSetHeader = new Setting(containerEl)
+    .setName(header)
+    .setDesc(description);
+  filterSetHeader.settingEl.addClass("fno-filter-set-header");
 
-if (renamable){
-  filterSetHeader.addExtraButton(btn => {
-    btn.setIcon("pencil").onClick(async () => {
-      const newName = await GenericInputPrompt.Prompt(this.app, "New filter set name", undefined, header, true, validateSetName);
+  if (renamable){
+    filterSetHeader.addExtraButton(btn => {
+      btn.setIcon("pencil").setTooltip("Rename").onClick(async () => {
+        const newName = await GenericInputPrompt.Prompt(this.app, "New filter set name", undefined, header, true, validateSetName);
 
-      const newNameFormatted = newName.trim()
-      if (!newNameFormatted) {
-        new Notice("Error: Filter Set Name cannot be blank");
-        return;
-      }
-      
-      await saveName(newNameFormatted);
+        const newNameFormatted = newName.trim()
+        if (!newNameFormatted) {
+          new Notice("Error: Filter Set Name cannot be blank");
+          return;
+        }
+
+        await saveName(newNameFormatted);
+      })
     })
-  })
+  }
+
+  if (deletable){
+    filterSetHeader.addExtraButton(btn => {
+      btn.setIcon("trash-2").setTooltip("Delete").onClick(async () => {
+        if ( await BoolInputPrompt.Prompt(this.app, `Delete ${header}?`)){
+          await deleteSet();
+        }
+      })
+    })
+  }
+
+  return filterSetHeader;
 }
 
-if (deletable){
-  filterSetHeader.addExtraButton(btn => {
-    btn.setIcon("trash-2").onClick(async () => {
-      if ( await BoolInputPrompt.Prompt(this.app, `Delete ${header}?`)){
-        await deleteSet();
-      }
-    })
-  })
+/**
+ * Renders a collapsible card for one filter set: a clickable header with a
+ * chevron, a summary of the set's rules, rename and delete buttons, and a body
+ * that the caller fills with the set's inputs.
+ */
+function createFilterSetGroup(
+  containerEl: HTMLElement,
+  kind: FilterSetKind,
+  name: string,
+  description: string,
+  deletable: boolean,
+  renamable: boolean,
+  validateSetName: (name:string, notify:boolean)=>boolean,
+  saveName:(newName:string)=>Promise<void>| void,
+  deleteSet:()=>Promise<void>| void,
+): { bodyEl: HTMLElement, setSummary: (summary: string) => void } {
+  const key = filterSetKey(kind, name);
+  const groupEl = containerEl.createDiv({ cls: "fno-filter-set" });
+  groupEl.toggleClass("is-collapsed", !expandedFilterSets.has(key));
+
+  const header = addFilterSetHeader(groupEl, name, description, deletable, renamable, validateSetName,
+    async newName => {
+      // carry the expanded state over to the renamed set
+      if (expandedFilterSets.delete(key)) expandedFilterSets.add(filterSetKey(kind, newName));
+      await saveName(newName);
+    },
+    deleteSet);
+
+  const chevron = createSpan({ cls: "fno-filter-set-chevron" });
+  setIcon(chevron, "chevron-down");
+  header.nameEl.prepend(chevron);
+
+  header.settingEl.addEventListener("click", e => {
+    // clicks on the rename/delete buttons must not toggle the group
+    if (header.controlEl.contains(e.target as Node)) return;
+    const collapsed = groupEl.hasClass("is-collapsed");
+    groupEl.toggleClass("is-collapsed", !collapsed);
+    if (collapsed) expandedFilterSets.add(key); else expandedFilterSets.delete(key);
+  });
+
+  // shown under the name, so a collapsed set still says what it filters
+  const summaryEl = header.descEl.createDiv({ cls: "fno-filter-set-summary" });
+
+  return {
+    bodyEl: groupEl.createDiv({ cls: "fno-filter-set-body" }),
+    setSummary: summary => summaryEl.setText(summary),
+  };
 }
+
+function summariseNoteFilterSet(set: NoteFilterSet): string {
+  const rules = [
+    set.includePathName && `path: ${set.includePathName}`,
+    set.excludePathName && `not path: ${set.excludePathName}`,
+    set.includeNoteName && `name: ${set.includeNoteName}`,
+    set.excludeNoteName && `not name: ${set.excludeNoteName}`,
+    set.includeTags && `tags: ${set.includeTags}`,
+    set.excludeTags && `not tags: ${set.excludeTags}`,
+  ].filter(Boolean);
+  return rules.length ? rules.join(" · ") : "No filters, matches every note";
+}
+
+function summariseFolderFilterSet(set: FolderFilterSet): string {
+  return [
+    `root: ${set.rootFolder || "/"}`,
+    `depth: ${set.depth || 1}`,
+    set.includeFolderName && `folder: ${set.includeFolderName}`,
+    set.excludeFolderName && `not folder: ${set.excludeFolderName}`,
+    set.includePathName && `path: ${set.includePathName}`,
+    set.excludePathName && `not path: ${set.excludePathName}`,
+    set.includeParents && "with parent folders",
+  ].filter(Boolean).join(" · ");
+}
+
+type FilterInput = { value: string, onChange: (value: string) => Promise<void> | void };
+
+/** The "Include" and "Exclude" column titles above the rows of addIncludeExcludeRow */
+function addIncludeExcludeCaptions(bodyEl: HTMLElement) {
+  const captions = new Setting(bodyEl);
+  captions.settingEl.addClasses(["fno-filter-set-pair", "fno-filter-set-pair-captions"]);
+  captions.controlEl.createSpan({ text: "Include" });
+  captions.controlEl.createSpan({ text: "Exclude" });
+}
+
+/** One row for one thing to filter on: an include input and an exclude input side by side */
+function addIncludeExcludeRow(bodyEl: HTMLElement, name: string, placeholder: string, include: FilterInput, exclude: FilterInput) {
+  const row = new Setting(bodyEl).setName(name);
+  row.settingEl.addClass("fno-filter-set-pair");
+  const sides: [string, FilterInput][] = [["Include", include], ["Exclude", exclude]];
+  for (const [label, side] of sides) {
+    row.addText(text => {
+      text.setPlaceholder(placeholder)
+        .setValue(side.value)
+        .onChange(v => side.onChange(v.trim()));
+      text.inputEl.setAttribute("aria-label", `${label} ${name.toLowerCase()}`);
+    });
+  }
 }
 
 export async function makeNewFilterSet<T extends FilterSet>(
@@ -152,7 +253,7 @@ export async function makeNewFilterSet<T extends FilterSet>(
   filterSets: T[],
   saveFilterSets: (sets: T[]) => Promise<void> | void,
 ):Promise<void | string>{
-  const newSetName = await GenericInputPrompt.Prompt(app, "New filter set name", undefined, undefined, true, (text, notify) => {
+  const newSetName = await GenericInputPrompt.Prompt(app, "New set name", undefined, undefined, true, (text, notify) => {
     const nameUnique = !filterSets.some(set => set.name === text.trim());
     if (!nameUnique && notify)
     new Notice("Error: Filter Set Name must be unique");
@@ -221,7 +322,9 @@ export function createSettingsNoteFilterSets(
     .addButton(button => {
       button.setButtonText("Add note filter set");
       button.onClick(async e => {
-        await makeNewFilterSet(this.app, DEFAULT_NOTE_FILTER_SET, filterSets, saveFilterSets);
+        const newName = await makeNewFilterSet(this.app, DEFAULT_NOTE_FILTER_SET, filterSets, saveFilterSets);
+        // open the freshly created set so it can be filled in right away
+        if (newName) expandedFilterSets.add(filterSetKey("note", newName.toString()));
         refreshDisplay();
       })
       })
@@ -238,76 +341,31 @@ export function createNoteFilterSetInputs(
   refreshDisplay: () => void,
 ) {
 
-  addFilterSetHeader(containerEl, filterSet.name, description, deletable, renamable, validateSetName, async name => {
+  const { bodyEl, setSummary } = createFilterSetGroup(containerEl, "note", filterSet.name, description, deletable, renamable, validateSetName, async name => {
     filterSet.name = name;
     await saveSet(filterSet);
     refreshDisplay();
   }, () => saveSet(null))
 
-  const childContainerEl = containerEl.createDiv()
-  childContainerEl.style.marginLeft = "20px";
+  setSummary(summariseNoteFilterSet(filterSet));
+  const save = async () => {
+    setSummary(summariseNoteFilterSet(filterSet));
+    await saveSet(filterSet);
+  };
 
-  new Setting(childContainerEl)
-    .setName("Include path name")
-    .addText(text => {
-      text.setValue(filterSet.includePathName)
-        .onChange(async v => {
-        filterSet.includePathName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
+  addIncludeExcludeCaptions(bodyEl);
 
-  new Setting(childContainerEl)
-    .setName("Exclude path name")
-    .addText(text => {
-      text.setValue(filterSet.excludePathName)
-        .onChange(async v => {
-          filterSet.excludePathName = v.trim();
-          await saveSet(filterSet);
-        })
-    })
+  addIncludeExcludeRow(bodyEl, "Path name", "",
+    { value: filterSet.includePathName, onChange: v => { filterSet.includePathName = v; return save(); } },
+    { value: filterSet.excludePathName, onChange: v => { filterSet.excludePathName = v; return save(); } });
 
-  new Setting(childContainerEl)
-    .setName("Include note name")
-    .addText(text => {
-      text.setValue(filterSet.includeNoteName)
-        .onChange(async v => {
-        filterSet.includeNoteName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
+  addIncludeExcludeRow(bodyEl, "Note name", "",
+    { value: filterSet.includeNoteName, onChange: v => { filterSet.includeNoteName = v; return save(); } },
+    { value: filterSet.excludeNoteName, onChange: v => { filterSet.excludeNoteName = v; return save(); } });
 
-  new Setting(childContainerEl)
-    .setName("Exclude note name")
-    .addText(text => {
-      text.setValue(filterSet.excludeNoteName)
-        .onChange(async v => {
-          filterSet.excludeNoteName = v.trim();
-          await saveSet(filterSet);
-        })
-    })
-
-  new Setting(childContainerEl)
-    .setName("Include tags")
-    .addText(text => {
-      text.setPlaceholder("#Tag1, #Tag2, #Tag3")
-        .setValue( filterSet.includeTags )
-        .onChange( async v => {
-          filterSet.includeTags = v.trim()
-          await saveSet(filterSet);
-        })
-    })
-  
-  new Setting(childContainerEl)
-    .setName("Exclude tags")
-    .addText(text => {
-      text.setPlaceholder("#Tag1, #Tag2, #Tag3")
-        .setValue( filterSet.excludeTags )
-        .onChange( async v => {
-          filterSet.excludeTags = v.trim()
-          await saveSet(filterSet);
-        })
-    })
+  addIncludeExcludeRow(bodyEl, "Tags", "#Tag1, #Tag2",
+    { value: filterSet.includeTags, onChange: v => { filterSet.includeTags = v; return save(); } },
+    { value: filterSet.excludeTags, onChange: v => { filterSet.excludeTags = v; return save(); } });
 }
 
 export function createSettingsFolderFilterSets(
@@ -335,7 +393,9 @@ export function createSettingsFolderFilterSets(
     .addButton(button => {
       button.setButtonText("Add folder filter set");
       button.onClick(async e => {
-        await makeNewFilterSet(this.app, DEFAULT_FOLDER_FILTER_SET, filterSets, saveFilterSets);
+        const newName = await makeNewFilterSet(this.app, DEFAULT_FOLDER_FILTER_SET, filterSets, saveFilterSets);
+        // open the freshly created set so it can be filled in right away
+        if (newName) expandedFilterSets.add(filterSetKey("folder", newName.toString()));
         refreshDisplay();
       })
       })
@@ -352,73 +412,32 @@ export function createFolderFilterSetInputs(
   refreshDisplay: () => void,
 ) {
 
-  addFilterSetHeader(containerEl, filterSet.name, description, deletable, renamable, validateSetName, async name => {
+  const { bodyEl, setSummary } = createFilterSetGroup(containerEl, "folder", filterSet.name, description, deletable, renamable, validateSetName, async name => {
     filterSet.name = name;
     await saveSet(filterSet);
     refreshDisplay();
   }, () => saveSet(null))
 
-  new Setting(containerEl)
+  setSummary(summariseFolderFilterSet(filterSet));
+  const save = async () => {
+    setSummary(summariseFolderFilterSet(filterSet));
+    await saveSet(filterSet);
+  };
+
+  new Setting(bodyEl)
   .setName("Root folder")
   .addText(text => {
     text.setPlaceholder("/")
       .setValue(filterSet.rootFolder)
       .onChange(async v => {
         filterSet.rootFolder = v.trim() || "/";
-        await saveSet(filterSet);
+        await save();
     })
   })
 
-  new Setting(containerEl)
-    .setName("Include folder name")
-    .addText(text => {
-      text.setValue(filterSet.includeFolderName)
-        .onChange(async v => {
-        filterSet.includeFolderName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
-
-  new Setting(containerEl)
-    .setName("Exclude folder name")
-    .addText(text => {
-      text.setValue(filterSet.excludeFolderName)
-        .onChange(async v => {
-        filterSet.excludeFolderName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
-
-  new Setting(containerEl)
-    .setName("Include path name")
-    .addText(text => {
-      text.setValue(filterSet.includePathName)
-        .onChange(async v => {
-        filterSet.includePathName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
-
-  new Setting(containerEl)
-    .setName("Exclude path name")
-    .addText(text => {
-      text.setValue(filterSet.excludePathName)
-        .onChange(async v => {
-        filterSet.excludePathName = v.trim();
-        await saveSet(filterSet);
-      })
-    })
-
-    new Setting(containerEl)
-    .setDesc("The depth of folders to search down to and should folders above the target depth be shown")
-    .addToggle(toggle => {
-      toggle.setTooltip("Include folders above the target depth")
-      toggle.setValue(filterSet.includeParents)
-      toggle.onChange(async v => {
-        filterSet.includeParents = v;
-        await saveSet(filterSet);
-      })
-    })
+  new Setting(bodyEl)
+    .setName("Depth")
+    .setDesc("How many folder levels below the root to search")
     .addText(text => {
       text.setValue((filterSet.depth || "").toString())
       text.setPlaceholder("1")
@@ -430,7 +449,28 @@ export function createFolderFilterSetInputs(
         }
 
         filterSet.depth = depth || 1;
-        await saveSet(filterSet);
+        await save();
       })
     })
+
+  new Setting(bodyEl)
+    .setName("Include parent folders")
+    .setDesc("Also show folders above the target depth")
+    .addToggle(toggle => {
+      toggle.setValue(filterSet.includeParents)
+      toggle.onChange(async v => {
+        filterSet.includeParents = v;
+        await save();
+      })
+    })
+
+  addIncludeExcludeCaptions(bodyEl);
+
+  addIncludeExcludeRow(bodyEl, "Folder name", "",
+    { value: filterSet.includeFolderName, onChange: v => { filterSet.includeFolderName = v; return save(); } },
+    { value: filterSet.excludeFolderName, onChange: v => { filterSet.excludeFolderName = v; return save(); } });
+
+  addIncludeExcludeRow(bodyEl, "Path name", "",
+    { value: filterSet.includePathName, onChange: v => { filterSet.includePathName = v; return save(); } },
+    { value: filterSet.excludePathName, onChange: v => { filterSet.excludePathName = v; return save(); } });
 }

@@ -32,3 +32,118 @@ input[type].requiredInput:active {
 .ok-button {
   margin-right: 0;
 }
+
+/* ---- Filter set cards (settings tab) ---- */
+
+.fno-filter-set {
+  margin-bottom: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+
+/* Header: clickable, carries the chevron and the rename/delete buttons */
+.fno-filter-set .fno-filter-set-header.setting-item {
+  border-top: none;
+  padding: var(--size-4-2) var(--size-4-3);
+  cursor: pointer;
+  user-select: none;
+}
+
+.fno-filter-set .fno-filter-set-header.setting-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* An open card gets a line between its header and its inputs */
+.fno-filter-set:not(.is-collapsed) .fno-filter-set-header.setting-item {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Lines up with the name, past the chevron */
+.fno-filter-set .fno-filter-set-header .setting-item-description {
+  padding-top: 0;
+  padding-left: calc(var(--icon-s) + var(--size-4-2));
+  font-size: var(--font-ui-smaller);
+}
+
+.fno-filter-set .fno-filter-set-header .setting-item-name {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+.fno-filter-set-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.fno-filter-set-chevron svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  transition: transform 100ms ease-in-out;
+}
+
+.fno-filter-set.is-collapsed .fno-filter-set-chevron svg {
+  transform: rotate(-90deg);
+}
+
+.fno-filter-set.is-collapsed .fno-filter-set-body {
+  display: none;
+}
+
+/* Body: indented under the header, each setting becomes a two-column table row */
+.fno-filter-set-body {
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3) calc(var(--size-4-3) + var(--icon-s) + var(--size-4-2));
+}
+
+.fno-filter-set-body .setting-item {
+  display: grid;
+  grid-template-columns: minmax(10em, 1fr) 2fr;
+  align-items: center;
+  gap: var(--size-4-4);
+  padding: var(--size-4-1) 0;
+  border-top: none;
+}
+
+.fno-filter-set-body .setting-item-info {
+  min-width: 0;
+}
+
+.fno-filter-set-body .setting-item-name {
+  font-size: var(--font-ui-small);
+}
+
+.fno-filter-set-body .setting-item-description {
+  font-size: var(--font-ui-smaller);
+  padding-top: 0;
+}
+
+.fno-filter-set-body .setting-item-control {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.fno-filter-set-body .setting-item-control input[type="text"] {
+  width: 100%;
+  flex: 1 1 auto;
+}
+
+/* Include / exclude pairs: the two inputs share the control column */
+.fno-filter-set-body .fno-filter-set-pair .setting-item-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--size-4-3);
+}
+
+.fno-filter-set-body .fno-filter-set-pair-captions {
+  padding-bottom: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.fno-filter-set-body .fno-filter-set-pair-captions .setting-item-control {
+  justify-items: start;
+  text-align: left;
+}
