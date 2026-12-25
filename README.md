@@ -1,3 +1,4 @@
+# Filtered Opener
 
 Sets of notes defined by filters to open notes.
 
