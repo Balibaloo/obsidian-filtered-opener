@@ -188,7 +188,7 @@ export default class FnOPlugin extends Plugin {
 			const filterSetFromSettings = Object.assign({}, filterSetList.find(set => set.name === filterSetName) );
 			if ( !filterSetFromSettings ) {
 				new Notice(`Error: Note Filter Set "${filterSetName}" does not exist`);
-				return reject(null);
+				return reject(new Error(`Note Filter Set "${filterSetName}" does not exist`));
 			}
 			
 			// Apply values passed alongside filter set name
@@ -210,7 +210,7 @@ export default class FnOPlugin extends Plugin {
 			const filteredNotes: TFile[] = filterNoteList(this.app, filterSetFromSettings, this.app.vault.getFiles());
 			if (filteredNotes.length === 0) {
 				new Notice(`Error: No notes match filter set "${filterSetFromSettings.name}"`);
-				return reject(`No notes match filter set "${filterSetFromSettings.name}"`);
+				return reject(new Error(`No notes match filter set "${filterSetFromSettings.name}"`));
 			}
 			
 			if (filteredNotes.length === 1){
@@ -246,7 +246,7 @@ export default class FnOPlugin extends Plugin {
 			const filterSetFromSettings = Object.assign({}, filterSetList.find(set => set.name === filterSetName) );
 			if ( !filterSetFromSettings ) {
 				new Notice(`Error: Folder Filter Set "${filterSetName}" does not exist`);
-				return reject(null);
+				return reject(new Error(`Folder Filter Set "${filterSetName}" does not exist`));
 			}
 
 			// Apply values passed alongside filter set name
@@ -294,7 +294,7 @@ export default class FnOPlugin extends Plugin {
 
 			if (filteredFolders.length === 0) {
 				new Notice(`Error: No folders match filter set "${filterSetFromSettings.name}"`);
-				return reject(`No folders match filter set "${filterSetFromSettings.name}"`);
+				return reject(new Error(`No folders match filter set "${filterSetFromSettings.name}"`));
 			}
 
 			if (filteredFolders.length === 1) {
