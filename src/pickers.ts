@@ -2,7 +2,7 @@ import { App, FuzzySuggestModal, TFile, TFolder } from "obsidian";
 
 export type NotePicker = {
 	name: string;
-	description: String;
+	description: string;
 	pick<T extends TFile | TFolder>(app: App, notes: T[], callback: (file: T) => void): void;
 }
 

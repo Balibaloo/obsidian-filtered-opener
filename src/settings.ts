@@ -152,7 +152,7 @@ export async function makeNewFilterSet<T extends FilterSet>(
   defaults:T,
   filterSets: T[],
   saveFilterSets: (sets: T[]) => Promise<void> | void,
-):Promise<void | String>{
+):Promise<void | string>{
   const newSetName = await GenericInputPrompt.Prompt(app, "New filter set name", undefined, undefined, true, (text, notify) => {
     const nameUnique = !filterSets.some(set => set.name === text.trim());
     if (!nameUnique && notify)

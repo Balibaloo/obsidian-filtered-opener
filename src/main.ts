@@ -36,10 +36,10 @@ export default class FnOPlugin extends Plugin {
 
 	pickers: NotePicker[] = [...pickers];
 
-	api_getNote: () => Promise<TFile>
-	api_getFolder: () => Promise<TFolder>;
-	api_makeNewNoteFilterSet: () => Promise<void | String>;
-	api_makeNewFolderFilterSet: () => Promise<void | String>;
+	api_getNote: (noteFilterSet?: string | NoteFilterSet, pickerName?: PickerName) => Promise<TFile>
+	api_getFolder: (folderFilterSet?: string | FolderFilterSet, pickerName?: PickerName) => Promise<TFolder>;
+	api_makeNewNoteFilterSet: () => Promise<void | string>;
+	api_makeNewFolderFilterSet: () => Promise<void | string>;
 	api_createSettingsNoteFilterSets: (
 		containerEl: HTMLElement,
 		filterSets: NoteFilterSet[],
@@ -101,20 +101,21 @@ export default class FnOPlugin extends Plugin {
 
 	async onload() {
 		await this.loadSettings();
-		this.api_getNote = this.getNote,
-		this.api_getFolder = this.getFolder,
-		this.api_makeNewNoteFilterSet = this.makeNewNoteFilterSet,
-		this.api_makeNewFolderFilterSet = this.makeNewFolderFilterSet,
+		// Arrow functions, so that these still work when another plugin calls them without the plugin as "this"
+		this.api_getNote = (noteFilterSet, pickerName) => this.getNote(noteFilterSet, pickerName);
+		this.api_getFolder = (folderFilterSet, pickerName) => this.getFolder(folderFilterSet, pickerName);
+		this.api_makeNewNoteFilterSet = () => this.makeNewNoteFilterSet();
+		this.api_makeNewFolderFilterSet = () => this.makeNewFolderFilterSet();
 		
 		this.api_createSettingsNoteFilterSets = createSettingsNoteFilterSets;
 		this.api_createNoteFilterSetInputs = createNoteFilterSetInputs;
 		this.api_createSettingsFolderFilterSets = createSettingsFolderFilterSets;
 		this.api_createFolderFilterSetInputs = createFolderFilterSetInputs;
 
-		this.api_exposeSettingsNoteFilterSets = this.exposeSettingsNoteFilterSets;
-		this.api_exposeNoteFilterSetInputs = this.exposeNoteFilterSetInputs;
-		this.api_exposeSettingsFolderFilterSets = this.exposeSettingsFolderFilterSets;
-		this.api_exposeFolderFilterSetInputs = this.exposeFolderFilterSetInputs;
+		this.api_exposeSettingsNoteFilterSets = (...args) => this.exposeSettingsNoteFilterSets(...args);
+		this.api_exposeNoteFilterSetInputs = (...args) => this.exposeNoteFilterSetInputs(...args);
+		this.api_exposeSettingsFolderFilterSets = (...args) => this.exposeSettingsFolderFilterSets(...args);
+		this.api_exposeFolderFilterSetInputs = (...args) => this.exposeFolderFilterSetInputs(...args);
 
 		this.api_getListOfNoteFilterSets = (() => this.settings.noteFilterSets);
 		this.api_getListOfFolderFilterSets = (() => this.settings.folderFilterSets);
