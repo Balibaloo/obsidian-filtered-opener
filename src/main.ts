@@ -25,9 +25,9 @@ class FilterSetSuggestModal<T extends FilterSet> extends FuzzySuggestModal<T> {
 	}
 }
 
-export async function choseFilterSet<T extends FilterSet>(FilterSets:T[]):Promise<T> {
+export async function choseFilterSet<T extends FilterSet>(app: App, FilterSets:T[]):Promise<T> {
   return new Promise((resolve,rejects) => {
-    new FilterSetSuggestModal<T>(this.app, FilterSets, resolve).open();
+    new FilterSetSuggestModal<T>(app, FilterSets, resolve).open();
   })
 }
 
@@ -132,7 +132,7 @@ export default class FnOPlugin extends Plugin {
 
 				const noteFilterSet = this.settings.noteFilterSets.length === 1 
 					? this.settings.noteFilterSets[0] 
-					: await choseFilterSet(this.settings.noteFilterSets)
+					: await choseFilterSet(this.app, this.settings.noteFilterSets)
 
 				const note = await this.getNote(noteFilterSet);
 				this.app.workspace.getLeaf(true).openFile(note);
@@ -151,7 +151,7 @@ export default class FnOPlugin extends Plugin {
 
 				const folderFilterSet = this.settings.folderFilterSets.length === 1 
 					? this.settings.folderFilterSets[0] 
-					: await choseFilterSet(this.settings.folderFilterSets)
+					: await choseFilterSet(this.app, this.settings.folderFilterSets)
 
 				const folder = await this.getFolder(folderFilterSet);
 				console.log(folder);
@@ -207,7 +207,7 @@ export default class FnOPlugin extends Plugin {
 					filterSetFromSettings.name += "+"
 			}
 			
-			const filteredNotes: TFile[] = filterNoteList(filterSetFromSettings, this.app.vault.getFiles());
+			const filteredNotes: TFile[] = filterNoteList(this.app, filterSetFromSettings, this.app.vault.getFiles());
 			if (filteredNotes.length === 0) {
 				new Notice(`Error: No notes match filter set "${filterSetFromSettings.name}"`);
 				return reject(`No notes match filter set "${filterSetFromSettings.name}"`);
@@ -217,7 +217,7 @@ export default class FnOPlugin extends Plugin {
 				return resolve(filteredNotes[0]);
 			}
 
-			const nearestNotesInSet = getNearestNotesInSet(this.app.workspace.getActiveFile()?.parent || null, filterSetFromSettings);
+			const nearestNotesInSet = getNearestNotesInSet(this.app, this.app.workspace.getActiveFile()?.parent || null, filterSetFromSettings);
 			
 			for (let note of nearestNotesInSet){
 				filteredNotes.remove(note);
@@ -331,7 +331,7 @@ export default class FnOPlugin extends Plugin {
 
 	async makeNewNoteFilterSet(){
 		return await makeNewFilterSet(
-			app,
+			this.app,
 			DEFAULT_NOTE_FILTER_SET,
 			this.settings.noteFilterSets,
 			async sets => {
@@ -342,7 +342,7 @@ export default class FnOPlugin extends Plugin {
 
 	async makeNewFolderFilterSet(){
 		return await makeNewFilterSet(
-			app,
+			this.app,
 			DEFAULT_FOLDER_FILTER_SET,
 			this.settings.folderFilterSets,
 			async sets => {
@@ -452,18 +452,18 @@ export default class FnOPlugin extends Plugin {
 
 }
 
-function getNearestNotesInSet(parent:TFolder|null, noteFilterSet:NoteFilterSet ): TFile[] {
+function getNearestNotesInSet(app: App, parent:TFolder|null, noteFilterSet:NoteFilterSet ): TFile[] {
 	if (!parent) return [];
 
 	const siblings = parent.children;
 	if (siblings && siblings[0]) {
-		const filteredSiblings = filterNoteList(noteFilterSet, siblings.flatMap(f => f instanceof TFile ? [f] : []));
+		const filteredSiblings = filterNoteList(app, noteFilterSet, siblings.flatMap(f => f instanceof TFile ? [f] : []));
 		if (filteredSiblings.length > 0) {
 			filteredSiblings.reverse();
 			return filteredSiblings;
 		}
 
-		return getNearestNotesInSet(parent.parent, noteFilterSet);
+		return getNearestNotesInSet(app, parent.parent, noteFilterSet);
 	}
 
 	return [];
@@ -487,7 +487,7 @@ function getRegexIfValid(str:string): null | RegExp {
 		}
 	}
 
-function filterNoteList(settings:NoteFilterSet, list:TFile[]):TFile[]{
+function filterNoteList(app: App, settings:NoteFilterSet, list:TFile[]):TFile[]{
 	if (settings.includePathName){
 		const includePathNameRegExp = getRegexIfValid(settings.includePathName);
 		if (includePathNameRegExp){
