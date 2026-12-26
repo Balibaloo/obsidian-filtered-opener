@@ -173,6 +173,10 @@ export default class FnOPlugin extends Plugin {
 
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+
+		// Without saved settings the list holds the default filter set itself.
+		// Copy the sets, so that giving one an id does not change the default new sets are made from.
+		this.settings.noteFilterSets = this.settings.noteFilterSets.map(noteSet => ({ ...noteSet }));
 	}
 
 	async saveSettings() {
@@ -199,6 +203,9 @@ export default class FnOPlugin extends Plugin {
 				let inputFilterSetHasAdditionalProps = false;
 
 				for (const key of Object.keys( filterSetFromSettings ) as (keyof NoteFilterSet)[]) {
+					// the id is not a filter value
+					if (key === "id") continue;
+
 					if ( noteFilterSet[ key ] ){
 						filterSetFromSettings[ key ] = noteFilterSet[ key ];
 
@@ -321,11 +328,12 @@ export default class FnOPlugin extends Plugin {
 		}
 		this.filterSetCommandIds = [];
 
-		for (let noteSet of this.settings.noteFilterSets){
-			const normalizedSetName = noteSet.name.toLowerCase()
-          .replaceAll(/[^\w\s]/g,"").replace(/\s+/g,' ').replace(/\s/g,'-');
+		if (this.assignNoteFilterSetIds()) {
+			void this.saveSettings();
+		}
 
-			const commandId = `open-${normalizedSetName}-note`;
+		for (let noteSet of this.settings.noteFilterSets){
+			const commandId = `open-${noteSet.id}-note`;
 			this.filterSetCommandIds.push(commandId);
 
 			this.addCommand({
@@ -337,6 +345,41 @@ export default class FnOPlugin extends Plugin {
 				}
 			})
 		}
+	}
+
+	/**
+	 * Gives every note filter set a permanent id, which its command is named after.
+	 * A new id is made from the set's name, as command ids were before sets had ids,
+	 * so hotkeys that were already assigned keep working.
+	 * @returns whether any set was given an id
+	 */
+	assignNoteFilterSetIds(): boolean {
+		const usedIds = new Set<string>();
+		const setsWithoutId: NoteFilterSet[] = [];
+
+		for (const noteSet of this.settings.noteFilterSets) {
+			if (noteSet.id === undefined || usedIds.has(noteSet.id)) {
+				setsWithoutId.push(noteSet);
+			} else {
+				usedIds.add(noteSet.id);
+			}
+		}
+
+		for (const noteSet of setsWithoutId) {
+			const normalizedSetName = noteSet.name.toLowerCase()
+				.replaceAll(/[^\w\s]/g,"").replace(/\s+/g,' ').replace(/\s/g,'-');
+
+			// a renamed set may already have this id
+			let id = normalizedSetName;
+			for (let n = 2; usedIds.has(id); n++) {
+				id = `${normalizedSetName}-${n}`;
+			}
+
+			noteSet.id = id;
+			usedIds.add(id);
+		}
+
+		return setsWithoutId.length > 0;
 	}
 
 	/** A new tab to open a note in */

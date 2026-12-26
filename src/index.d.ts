@@ -5,6 +5,8 @@ export type FilterSet = {
 }
 
 export type NoteFilterSet = FilterSet & {
+  /** Permanent id, kept when the set is renamed. The set's command is named after it, so hotkeys survive a rename */
+  id?: string;
   includeNoteName: string;
   excludeNoteName: string;
   includeTags: string;
