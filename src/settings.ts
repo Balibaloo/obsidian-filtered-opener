@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, SettingDefinition, SettingDefinitionItem, requireApiVersion, setIcon } from "obsidian";
+import { App, ExtraButtonComponent, Notice, PluginSettingTab, Setting, SettingDefinition, SettingDefinitionItem, requireApiVersion, setIcon } from "obsidian";
 import FnOPlugin from "./main";
 import { FilterSet, FolderFilterSet, NoteFilterSet } from "src";
 import {BoolInputPrompt, GenericInputPrompt} from "./UI"
@@ -202,6 +202,14 @@ const expandedFilterSets = new Set<string>();
 type FilterSetKind = "note" | "folder";
 const filterSetKey = (kind: FilterSetKind, name: string) => `${kind}:${name}`;
 
+/** Tooltips on these buttons need Obsidian 1.1 */
+function setTooltipIfSupported(button: ExtraButtonComponent, tooltip: string): ExtraButtonComponent {
+  if (requireApiVersion("1.1.0")) {
+    button.setTooltip(tooltip);
+  }
+  return button;
+}
+
 export function addFilterSetHeader(
   containerEl: HTMLElement,
   header: string,
@@ -219,7 +227,7 @@ export function addFilterSetHeader(
 
   if (renamable){
     filterSetHeader.addExtraButton(btn => {
-      btn.setIcon("pencil").setTooltip("Rename").onClick(async () => {
+      setTooltipIfSupported(btn.setIcon("pencil"), "Rename").onClick(async () => {
         const newName = await GenericInputPrompt.Prompt(this.app, "New filter set name", undefined, header, true, validateSetName);
 
         const newNameFormatted = newName.trim()
@@ -235,7 +243,7 @@ export function addFilterSetHeader(
 
   if (deletable){
     filterSetHeader.addExtraButton(btn => {
-      btn.setIcon("trash-2").setTooltip("Delete").onClick(async () => {
+      setTooltipIfSupported(btn.setIcon("trash-2"), "Delete").onClick(async () => {
         if ( await BoolInputPrompt.Prompt(this.app, `Delete ${header}?`)){
           await deleteSet();
         }

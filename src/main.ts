@@ -1,4 +1,4 @@
-import { App, FuzzySuggestModal, Notice, Plugin, TFile, TFolder, getAllTags } from 'obsidian';
+import { App, FuzzySuggestModal, Notice, Plugin, TFile, TFolder, WorkspaceLeaf, getAllTags, requireApiVersion } from 'obsidian';
 import { DEFAULT_NOTE_FILTER_SET, DEFAULT_FOLDER_FILTER_SET, DEFAULT_SETTINGS, FNOSettingTab, SettingsFNO, createFolderFilterSetInputs, createNoteFilterSetInputs, createSettingsFolderFilterSets, createSettingsNoteFilterSets, makeNewFilterSet, validateFilterSetName } from './settings';
 import { NotePicker, PickerName, pickers } from "./pickers"
 import { FolderFilterSet, NoteFilterSet, FilterSet } from 'src';
@@ -135,7 +135,7 @@ export default class FnOPlugin extends Plugin {
 					: await choseFilterSet(this.app, this.settings.noteFilterSets)
 
 				const note = await this.getNote(noteFilterSet);
-				await this.app.workspace.getLeaf(true).openFile(note);
+				await this.getNewLeaf().openFile(note);
 			},
 		});
 
@@ -324,9 +324,19 @@ export default class FnOPlugin extends Plugin {
 		}
 	}
 
+	/** A new tab to open a note in */
+	getNewLeaf(): WorkspaceLeaf {
+		if (requireApiVersion("0.16.0")) {
+			return this.app.workspace.getLeaf(true);
+		} else {
+			// Obsidian older than 0.16 does not have this form of getLeaf
+			return this.app.workspace.createLeafInParent(this.app.workspace.rootSplit, 0);
+		}
+	}
+
 	async openNote(note:TFile){
 		if (!note) return;
-		await this.app.workspace.getLeaf(true).openFile(note);
+		await this.getNewLeaf().openFile(note);
 	}
 
 	async makeNewNoteFilterSet(){

@@ -34,11 +34,12 @@ input[type].requiredInput:active {
 }
 
 /* ---- Filter set cards (settings tab) ---- */
+/* The fallback values are for Obsidian older than 1.0, which does not have these variables */
 
 .fno-filter-set {
-  margin-bottom: var(--size-4-2);
+  margin-bottom: var(--size-4-2, 8px);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-m, 8px);
   background: var(--background-secondary);
   overflow: hidden;
 }
@@ -46,7 +47,7 @@ input[type].requiredInput:active {
 /* Header: clickable, carries the chevron and the rename/delete buttons */
 .fno-filter-set .fno-filter-set-header.setting-item {
   border-top: none;
-  padding: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-2, 8px) var(--size-4-3, 12px);
   cursor: pointer;
   user-select: none;
 }
@@ -63,15 +64,15 @@ input[type].requiredInput:active {
 /* Lines up with the name, past the chevron */
 .fno-filter-set .fno-filter-set-header .setting-item-description {
   padding-top: 0;
-  padding-left: calc(var(--icon-s) + var(--size-4-2));
-  font-size: var(--font-ui-smaller);
+  padding-left: calc(var(--icon-s, 16px) + var(--size-4-2, 8px));
+  font-size: var(--font-ui-smaller, 12px);
 }
 
 .fno-filter-set .fno-filter-set-header .setting-item-name {
   display: flex;
   align-items: center;
-  gap: var(--size-4-2);
-  font-weight: var(--font-semibold);
+  gap: var(--size-4-2, 8px);
+  font-weight: var(--font-semibold, 600);
 }
 
 .fno-filter-set-chevron {
@@ -80,8 +81,8 @@ input[type].requiredInput:active {
 }
 
 .fno-filter-set-chevron svg {
-  width: var(--icon-s);
-  height: var(--icon-s);
+  width: var(--icon-s, 16px);
+  height: var(--icon-s, 16px);
   transition: transform 100ms ease-in-out;
 }
 
@@ -95,15 +96,15 @@ input[type].requiredInput:active {
 
 /* Body: indented under the header, each setting becomes a two-column table row */
 .fno-filter-set-body {
-  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3) calc(var(--size-4-3) + var(--icon-s) + var(--size-4-2));
+  padding: var(--size-4-2, 8px) var(--size-4-3, 12px) var(--size-4-3, 12px) calc(var(--size-4-3, 12px) + var(--icon-s, 16px) + var(--size-4-2, 8px));
 }
 
 .fno-filter-set-body .setting-item {
   display: grid;
   grid-template-columns: minmax(10em, 1fr) 2fr;
   align-items: center;
-  gap: var(--size-4-4);
-  padding: var(--size-4-1) 0;
+  gap: var(--size-4-4, 16px);
+  padding: var(--size-4-1, 4px) 0;
   border-top: none;
 }
 
@@ -112,11 +113,11 @@ input[type].requiredInput:active {
 }
 
 .fno-filter-set-body .setting-item-name {
-  font-size: var(--font-ui-small);
+  font-size: var(--font-ui-small, 13px);
 }
 
 .fno-filter-set-body .setting-item-description {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--font-ui-smaller, 12px);
   padding-top: 0;
 }
 
@@ -134,12 +135,12 @@ input[type].requiredInput:active {
 .fno-filter-set-body .fno-filter-set-pair .setting-item-control {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--size-4-3);
+  gap: var(--size-4-3, 12px);
 }
 
 .fno-filter-set-body .fno-filter-set-pair-captions {
   padding-bottom: 0;
-  font-size: var(--font-ui-smaller);
+  font-size: var(--font-ui-smaller, 12px);
   color: var(--text-muted);
 }
 
@@ -155,7 +156,7 @@ input[type].requiredInput:active {
 .setting-item.fno-filter-set-row,
 .setting-group .setting-item.fno-filter-set-row:not(.setting-item-heading) {
   display: block;
-  padding: var(--size-4-1) var(--setting-items-padding-x, 0);
+  padding: var(--size-4-1, 4px) var(--setting-items-padding-x, 0);
   border: none;
   background: none;
 }
@@ -170,7 +171,7 @@ input[type].requiredInput:active {
 }
 
 .setting-group .fno-filter-set .fno-filter-set-body .setting-item:not(.setting-item-heading) {
-  padding: var(--size-4-1) 0;
+  padding: var(--size-4-1, 4px) 0;
 }
 
 .setting-group .fno-filter-set .fno-filter-set-body .fno-filter-set-pair-captions:not(.setting-item-heading) {
