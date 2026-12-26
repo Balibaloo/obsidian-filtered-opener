@@ -36,6 +36,9 @@ export default class FnOPlugin extends Plugin {
 
 	pickers: NotePicker[] = [...pickers];
 
+	/** Ids of the commands added for note filter sets, so they can be removed again */
+	filterSetCommandIds: string[] = [];
+
 	api_getNote: (noteFilterSet?: string | NoteFilterSet, pickerName?: PickerName) => Promise<TFile>
 	api_getFolder: (folderFilterSet?: string | FolderFilterSet, pickerName?: PickerName) => Promise<TFolder>;
 	api_makeNewNoteFilterSet: () => Promise<void | string>;
@@ -309,12 +312,24 @@ export default class FnOPlugin extends Plugin {
 	}
 
 	createFilterSetCommands() {
+		// Drop the commands of filter sets that were renamed or deleted.
+		// Obsidian older than 1.7.2 cannot remove commands, there they stay until restart.
+		if (requireApiVersion("1.7.2")) {
+			for (const commandId of this.filterSetCommandIds) {
+				this.removeCommand(commandId);
+			}
+		}
+		this.filterSetCommandIds = [];
+
 		for (let noteSet of this.settings.noteFilterSets){
 			const normalizedSetName = noteSet.name.toLowerCase()
           .replaceAll(/[^\w\s]/g,"").replace(/\s+/g,' ').replace(/\s/g,'-');
 
+			const commandId = `open-${normalizedSetName}-note`;
+			this.filterSetCommandIds.push(commandId);
+
 			this.addCommand({
-				id: `open-${normalizedSetName}-note`,
+				id: commandId,
 				name: `Open ${noteSet.name} Note`,
 				callback: async () => {
 					const note = await this.getNote(noteSet);
